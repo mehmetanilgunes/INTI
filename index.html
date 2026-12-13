@@ -1,0 +1,1905 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>INTI: GÜNEŞ'İN MİRASI</title>
+  <style>
+    :root {
+      --yellow: #ffc400;
+      --red: #e13a20;
+      --dark: #090a12;
+      --cyan: #63efff;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #05060b;
+      font-family: "Courier New", monospace;
+      color: white;
+    }
+    body {
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(circle at 50% 30%, #171d38 0, #090b16 42%, #03040a 100%);
+    }
+    .cabinet {
+      position: relative;
+      width: min(98vw, calc(94vh * 1.7778), 1440px);
+      aspect-ratio: 16 / 9;
+      height: auto;
+      max-height: 94vh;
+      min-height: 0;
+      border: 6px solid #15192b;
+      border-radius: 10px;
+      box-shadow:
+        0 0 0 3px #05060a,
+        0 0 0 7px #313955,
+        0 30px 70px rgba(0,0,0,.8),
+        inset 0 0 30px rgba(99,239,255,.08);
+      background: #080b18;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .scanlines {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      opacity: .12;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0,
+        transparent 3px,
+        rgba(0,0,0,.9) 4px
+      );
+    }
+    .title {
+      position: absolute;
+      left: 24px;
+      top: 16px;
+      z-index: 3;
+      font-size: clamp(14px, 2.2vw, 24px);
+      letter-spacing: 4px;
+      font-weight: 900;
+      color: var(--yellow);
+      text-shadow: 3px 3px 0 #7d160b;
+      pointer-events: none;
+      display: none;
+    }
+    .controls {
+      position: absolute;
+      left: 18px;
+      bottom: 14px;
+      z-index: 4;
+      display: grid;
+      grid-template-columns: repeat(3, clamp(42px, 9vw, 66px));
+      grid-template-rows: repeat(2, clamp(42px, 9vw, 66px));
+      gap: 8px;
+      user-select: none;
+    }
+    .action-controls {
+      position: absolute;
+      right: 18px;
+      bottom: 14px;
+      z-index: 4;
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      user-select: none;
+    }
+    .touch-mode-toggle {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      z-index: 4;
+      display: none;
+      transform: translateX(-50%);
+    }
+    .mode-button {
+      min-width: 132px;
+      min-height: 34px;
+      padding: 6px 10px;
+      border: 2px solid rgba(99,239,255,.7);
+      border-radius: 6px;
+      background: rgba(5,8,20,.82);
+      color: #fff1a1;
+      font: 900 12px "Courier New", monospace;
+      touch-action: manipulation;
+    }
+    .joystick {
+      position: absolute;
+      left: 12px;
+      bottom: 14px;
+      z-index: 4;
+      display: none;
+      width: clamp(100px, 17vw, 144px);
+      aspect-ratio: 1;
+      touch-action: none;
+      user-select: none;
+    }
+    .joystick-base {
+      position: absolute;
+      inset: 0;
+      border: 3px solid rgba(210,235,255,.48);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(43,72,112,.58), rgba(11,19,42,.78));
+      box-shadow: inset 0 0 0 8px rgba(255,255,255,.05), 0 4px 16px rgba(0,0,0,.4);
+    }
+    .joystick-stick {
+      position: absolute;
+      left: 27%;
+      top: 27%;
+      width: 46%;
+      height: 46%;
+      border: 3px solid rgba(255,255,255,.74);
+      border-radius: 50%;
+      background: linear-gradient(145deg, rgba(99,239,255,.92), rgba(33,94,142,.94));
+      box-shadow: 0 4px 10px rgba(0,0,0,.5), inset 0 0 0 3px rgba(255,255,255,.12);
+      pointer-events: none;
+    }
+    .btn {
+      width: 54px;
+      height: 54px;
+      border: 3px solid rgba(255,255,255,.18);
+      border-radius: 8px;
+      background: rgba(12,18,40,.78);
+      color: white;
+      font: 900 22px "Courier New", monospace;
+      box-shadow: inset 0 -6px 0 rgba(0,0,0,.35);
+      touch-action: none;
+    }
+    .btn:active, .btn.pressed {
+      transform: translateY(3px);
+      box-shadow: inset 0 -2px 0 rgba(0,0,0,.35);
+      background: rgba(225,58,32,.85);
+    }
+    .up { grid-column: 2; }
+    .left { grid-column: 1; grid-row: 2; }
+    .down { grid-column: 2; grid-row: 2; }
+    .right { grid-column: 3; grid-row: 2; }
+    .fire {
+      width: clamp(54px, 11vw, 78px);
+      height: clamp(54px, 11vw, 78px);
+      border-radius: 50%;
+      background: rgba(225,58,32,.88);
+      border-color: rgba(255,196,0,.55);
+      font-size: 15px;
+    }
+    .dash-button {
+      width: clamp(46px, 8vw, 62px);
+      height: clamp(46px, 8vw, 62px);
+      border-radius: 50%;
+      background: rgba(34,83,115,.92);
+      border-color: rgba(99,239,255,.55);
+      font-size: 11px;
+    }
+    .controls, .action-controls { display: none; }
+    .cabinet.touch-device.touch-game-active .action-controls,
+    .cabinet.touch-device.touch-game-active .touch-mode-toggle { display: flex; }
+    .cabinet.touch-device.touch-game-active[data-control-mode="arrows"] .controls { display: grid; }
+    .cabinet.touch-device.touch-game-active[data-control-mode="joystick"] .joystick { display: block; }
+    @media (pointer: coarse) {
+      .cabinet.touch-game-active .action-controls { display: flex; }
+      .cabinet.touch-game-active .touch-mode-toggle { display: flex; }
+      .cabinet.touch-game-active[data-control-mode="arrows"] .controls { display: grid; }
+      .cabinet.touch-game-active[data-control-mode="joystick"] .joystick { display: block; }
+      .btn { width: clamp(42px, 9vw, 66px); height: clamp(42px, 9vw, 66px); }
+      .fire { width: clamp(54px, 11vw, 78px); height: clamp(54px, 11vw, 78px); }
+      .dash-button { width: clamp(46px, 8vw, 62px); height: clamp(46px, 8vw, 62px); }
+      .controls { left: 8px; bottom: 10px; gap: 4px; }
+      .action-controls { right: 8px; bottom: 10px; gap: 4px; }
+      .joystick { left: 8px; bottom: 10px; width: clamp(100px, 23vw, 140px); }
+    }
+    @media (max-width: 360px) {
+      .controls {
+        grid-template-columns: repeat(3, 38px);
+        grid-template-rows: repeat(2, 38px);
+      }
+      .controls .btn { width: 38px; height: 38px; }
+      .action-controls .fire { width: 46px; height: 46px; font-size: 11px; }
+      .action-controls .dash-button {
+        position: absolute;
+        right: 0;
+        bottom: 50px;
+        width: 40px;
+        height: 40px;
+      }
+      .joystick { width: 96px; }
+    }
+    .rotate-prompt {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: none;
+      place-content: center;
+      justify-items: center;
+      gap: 12px;
+      padding: 28px;
+      background: radial-gradient(circle at 50% 35%, #171d38, #05060b 72%);
+      text-align: center;
+    }
+    .rotate-prompt .rotate-symbol {
+      color: var(--yellow);
+      font: 900 64px "Courier New", monospace;
+      animation: rotate-hint 1.8s ease-in-out infinite;
+    }
+    .rotate-prompt h1 { margin: 0; color: var(--yellow); font-size: clamp(20px, 6vw, 32px); }
+    .rotate-prompt p { max-width: 420px; margin: 0; line-height: 1.6; color: #d8ecff; }
+    body.portrait-blocked .cabinet { display: none; }
+    body.portrait-blocked .rotate-prompt { display: grid; }
+    @keyframes rotate-hint {
+      0%, 15% { transform: rotate(0); }
+      55%, 85% { transform: rotate(90deg); }
+      100% { transform: rotate(90deg); }
+    }
+    .settings-panel {
+      position: absolute;
+      z-index: 8;
+      top: 50%;
+      left: 50%;
+      width: min(90%, 560px);
+      max-height: 90%;
+      overflow-y: auto;
+      transform: translate(-50%, -50%);
+      padding: 20px;
+      border: 3px solid #63efff;
+      background: rgba(5,8,20,.97);
+      box-shadow: 0 0 30px rgba(0,0,0,.8);
+      color: #eef4fa;
+    }
+    .settings-panel[hidden] { display: none; }
+    .settings-header, .settings-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .settings-header { margin-bottom: 16px; }
+    .settings-header h2 { margin: 0; color: #ffc400; font-size: 22px; }
+    .settings-panel button {
+      padding: 9px 13px;
+      border: 2px solid #63efff;
+      background: #101a2b;
+      color: white;
+      font: 900 13px "Courier New", monospace;
+      cursor: pointer;
+    }
+    .settings-row {
+      min-height: 44px;
+      border-top: 1px solid rgba(99,239,255,.2);
+      font-size: 13px;
+    }
+    .settings-row input[type="range"] { width: 48%; accent-color: #ffc400; }
+    .settings-row input[type="checkbox"] { accent-color: #ffc400; }
+    .settings-keys {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 2px solid #313955;
+      line-height: 1.8;
+      font-size: 12px;
+    }
+    .settings-keys strong { color: #ffc400; }
+  </style>
+</head>
+<body>
+  <main class="cabinet" id="cabinet">
+    <div class="title">GÜNEŞ'İN MİRASI</div>
+    <canvas id="game" width="1920" height="1080" tabindex="0"></canvas>
+    <div class="scanlines" id="scanlines"></div>
+    <div class="action-controls">
+      <button class="btn fire" data-action="punch" aria-label="Normal vuruş, seri basarak kombo">VURUŞ</button>
+      <button class="btn fire" data-action="power" aria-label="Özel güç, ulti">ULTI</button>
+      <button class="btn dash-button" data-action="dash" aria-label="Kaçış">KAÇIŞ</button>
+    </div>
+    <div class="touch-mode-toggle">
+      <button class="mode-button" id="touchModeToggle" type="button" aria-label="Hareket kontrolünü değiştir">HAREKET: OKLAR</button>
+    </div>
+    <div class="controls" aria-label="Kontroller">
+      <button class="btn up" data-key="KeyW" aria-label="Yukarı">▲</button>
+      <button class="btn left" data-key="KeyA" aria-label="Sol">◀</button>
+      <button class="btn down" data-key="KeyS" aria-label="Aşağı">▼</button>
+      <button class="btn right" data-key="KeyD" aria-label="Sağ">▶</button>
+    </div>
+    <div class="joystick" id="joystick" aria-label="Analog hareket joystick" role="application">
+      <div class="joystick-base"></div>
+      <div class="joystick-stick" id="joystickStick"></div>
+    </div>
+    <section class="settings-panel" id="settingsPanel" aria-label="Ayarlar" hidden>
+      <div class="settings-header">
+        <h2>AYARLAR</h2>
+        <button type="button" id="settingsClose">DEVAM ET (ESC)</button>
+      </div>
+      <label class="settings-row">GRAFİK PARLAKLIĞI
+        <input id="brightnessSetting" type="range" min="70" max="130" value="100">
+      </label>
+      <label class="settings-row">SES SEVİYESİ
+        <input id="volumeSetting" type="range" min="0" max="100" value="35">
+      </label>
+      <label class="settings-row">PİKSEL TARAMA ÇİZGİLERİ
+        <input id="scanlineSetting" type="checkbox" checked>
+      </label>
+      <label class="settings-row">EKRAN SARSINTISI
+        <input id="shakeSetting" type="checkbox" checked>
+      </label>
+      <div class="settings-keys">
+        <strong>TUŞ REHBERİ</strong><br>
+        WASD: HAREKET &nbsp; FARE SOL: KOMBO &nbsp; SAĞ / Q: ÖZEL GÜÇ<br>
+        DOKUNMATİK: OKLAR VE JOYSTICK SEÇİMİ, SAĞDA VURUŞ / ULTI / KAÇIŞ<br>
+        E: KAÇIŞ &nbsp; TAB: BÖLÜM BİLGİSİ &nbsp; P: DURAKLAT &nbsp; ESC: AYARLAR
+      </div>
+    </section>
+  </main>
+  <aside class="rotate-prompt" id="rotatePrompt" role="status" aria-live="polite">
+    <div class="rotate-symbol" aria-hidden="true">↻</div>
+    <h1>CİHAZI YATAY ÇEVİR</h1>
+    <p>INTI yalnızca yatay ekranda oynanır. Telefonu veya tableti iki yatay yönden istediğinize çevirin.</p>
+    <p>Ekran yönü kilitliyse otomatik döndürmeyi açın.</p>
+  </aside>
+  <script>
+    const W = 960, H = 540;
+    const PIXEL_DENSITY = Math.min(4, Math.max(3, Math.ceil(window.devicePixelRatio || 1)));
+    const canvas = document.getElementById("game");
+    const cabinet = document.getElementById("cabinet");
+    const touchDevice = navigator.maxTouchPoints > 0 || matchMedia("(pointer: coarse)").matches;
+    const portraitQuery = matchMedia("(orientation: portrait)");
+    cabinet.dataset.controlMode = "arrows";
+    if (touchDevice) {
+      cabinet.classList.add("touch-device");
+    }
+    function syncOrientation() {
+      document.body.classList.toggle("portrait-blocked", touchDevice && portraitQuery.matches);
+    }
+    syncOrientation();
+    addEventListener("resize", syncOrientation);
+    addEventListener("orientationchange", syncOrientation);
+    canvas.width = W * PIXEL_DENSITY;
+    canvas.height = H * PIXEL_DENSITY;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(PIXEL_DENSITY, PIXEL_DENSITY);
+    ctx.imageSmoothingEnabled = false;
+
+    const keys = new Set();
+    const joystickVector = { x: 0, y: 0 };
+    let joystickPointerId = null;
+    let touchControlMode = "arrows";
+    const settings = { brightness: 100, volume: .35, scanlines: true, screenShake: true };
+    const settingsPanel = document.getElementById("settingsPanel");
+    let audioContext = null;
+    let audioUnlocked = false;
+    let musicTimer = 0, musicBeat = 0;
+    let projectiles;
+    let cameraX = 0;
+    let state = "splash";
+    let score = 0, wave = 1, waveTimer = 0, shake = 0;
+    let last = 0, invincible = 0;
+    let player, enemies, particles, pickups, bossSpawned;
+    let selectedSuit = 0;
+    let waveKills = 0, cinematicTimer = 0, cinematicMode = "";
+    let chapterStartX = 120;
+    let splashTimer = 0, startTimer = 0, chapterIntroTimer = 0, chapterIntroIndex = 0;
+    let chapterIntroStartX = 120;
+    let totalKills = 0, tabOpen = false, settingsOpen = false;
+    let completedChapter = -1, deathTimer = 0;
+
+    const suits = [
+      { name: "KIRMIZI AKINCI", heroName: "ALAZ", primary: "#c82020", secondary: "#ffc400", accent: "#63efff", dark: "#7d1515", hp: 100, speed: 220, style: "bastion", attackStyle: "elbow", powerType: "flame", powerColor: "#ff642b", powerSpeed: 480, powerDamage: 4, powerCooldown: .65 },
+      { name: "GÜMÜŞ KALKAN", heroName: "KORAY", primary: "#7f8289", secondary: "#d9dee3", accent: "#63efff", dark: "#383c43", hp: 110, speed: 205, style: "crest", attackStyle: "guard", powerType: "orb", powerColor: "#69e9ff", powerSpeed: 390, powerDamage: 5, powerCooldown: .85 },
+      { name: "GÜNEŞ MUHAFIZI", heroName: "TANER", primary: "#b51d1d", secondary: "#ffc400", accent: "#d8ecff", dark: "#631015", hp: 105, speed: 225, style: "sun", attackStyle: "uppercut", powerType: "flare", powerColor: "#ffd343", powerSpeed: 560, powerDamage: 3, powerCooldown: .55 },
+      { name: "AĞIR TOPÇU", heroName: "DEMİR", primary: "#8f959b", secondary: "#d8dde2", accent: "#ff9f1c", dark: "#30343a", hp: 125, speed: 190, style: "bulwark", attackStyle: "hammer", powerType: "pulse", powerColor: "#ff9f43", powerSpeed: 340, powerDamage: 7, powerCooldown: 1.05 },
+      { name: "MAVİ NÖBETÇİ", heroName: "MAVİHAN", primary: "#1458a3", secondary: "#d8e4ef", accent: "#ef3048", dark: "#1e2b55", hp: 115, speed: 210, style: "ranger", attackStyle: "jab", powerType: "arc", powerColor: "#57c9ff", powerSpeed: 620, powerDamage: 3, powerCooldown: .5 },
+      { name: "GÖLGE ZIRHI", heroName: "GECE", primary: "#20252f", secondary: "#59667a", accent: "#63efff", dark: "#090b10", hp: 90, speed: 250, style: "specter", attackStyle: "slash", powerType: "shard", powerColor: "#bc75ff", powerSpeed: 590, powerDamage: 3, powerCooldown: .48 },
+      { name: "BAKIR ŞAHİN", heroName: "TUNÇ", primary: "#c52c20", secondary: "#ffd27a", accent: "#63efff", dark: "#7f1d16", hp: 100, speed: 235, style: "wingless", attackStyle: "spin", powerType: "ember", powerColor: "#ff8735", powerSpeed: 510, powerDamage: 4, powerCooldown: .62 },
+      { name: "KIZIL DEV", heroName: "KIZILHAN", primary: "#9e1717", secondary: "#dfbd57", accent: "#b8efff", dark: "#541215", hp: 130, speed: 205, style: "heavy", attackStyle: "slam", powerType: "wave", powerColor: "#ffcb4b", powerSpeed: 300, powerDamage: 8, powerCooldown: 1.15 },
+      { name: "NANO HAYALET", heroName: "NOVA", primary: "#202f55", secondary: "#d8c34a", accent: "#ef4d4d", dark: "#101626", hp: 120, speed: 215, style: "nano", attackStyle: "crosscut", powerType: "cross", powerColor: "#ff566f", powerSpeed: 570, powerDamage: 5, powerCooldown: .72 },
+      { name: "BEYAZ ŞİMŞEK", heroName: "YILDIRIM", primary: "#aa2323", secondary: "#f2f2f2", accent: "#ffc400", dark: "#5d1515", hp: 115, speed: 225, style: "striker", attackStyle: "flash", powerType: "spark", powerColor: "#fff36a", powerSpeed: 650, powerDamage: 3, powerCooldown: .42 },
+      { name: "OKYANUS", heroName: "DENİZ", primary: "#1f63a3", secondary: "#eef4fa", accent: "#63efff", dark: "#163a61", hp: 105, speed: 240, style: "tide", attackStyle: "hook", powerType: "tide", powerColor: "#51f1d6", powerSpeed: 440, powerDamage: 5, powerCooldown: .7 },
+      { name: "ALTIN KOLOSS", heroName: "ALTAY", primary: "#ad7a20", secondary: "#f3d66a", accent: "#fff3aa", dark: "#574016", hp: 135, speed: 185, style: "colossus", attackStyle: "quake", powerType: "nova", powerColor: "#fff1a1", powerSpeed: 360, powerDamage: 9, powerCooldown: 1.25 }
+    ];
+
+    const chapters = [
+      { title: "HURDA KENTİ", boss: "MASKELİ NAİP", color: "#315b43", accent: "#63efff", sky: "#182b58", horizon: "#25446d", ground: "#232b4e" },
+      { title: "GECE BASKINI", boss: "GÖLGE KOMUTANI", color: "#4b3b73", accent: "#d7a7ff", sky: "#2b225a", horizon: "#504078", ground: "#26213e" },
+      { title: "NANO LABİRENTİ", boss: "SİNYAL AVCISI", color: "#20596c", accent: "#65f0df", sky: "#153e55", horizon: "#237785", ground: "#173d4d" },
+      { title: "ÇELİK CEPHESİ", boss: "SAVAŞ DEVİ", color: "#744b2b", accent: "#ffbd55", sky: "#55334d", horizon: "#a65849", ground: "#382c43" },
+      { title: "SON YÖRÜNGE", boss: "TİTAN SAVAŞ AĞASI", color: "#66538e", accent: "#c5f176", sky: "#29345d", horizon: "#586c8f", ground: "#262e4c" }
+    ];
+
+    const chapterStories = [
+      { guide: "Hurda Kenti'nin ışıkları birer birer sönüyor.", hero: "İlk ışığı ben yakacağım." },
+      { guide: "Gölge Komutanı şehrin kapısına dayandı.", hero: "Bu kez karanlık geri çekilecek." },
+      { guide: "Nano çekirdeği hâlâ çalışıyor.", hero: "Sinyalin kaynağını buluyorum." },
+      { guide: "Çelik Cephe düşerse şehir savunmasız kalır.", hero: "Savaş Devi'ni burada durduracağım." },
+      { guide: "Titan'ın çekirdeği yörüngede uyanıyor.", hero: "Bu ışık son kez bizim için doğacak." }
+    ];
+
+    const CHAPTER_INTRO_DURATION = 7.5;
+    const STUDIO_INTRO_DURATION = 7;
+    const CHAPTER_TRAVEL_DISTANCE = W * 2.5;
+
+    const bossProfiles = [
+      { damage: 8, ranged: false, cooldown: 1.35, color: "#ff3150", effect: "slash", shake: 7 },
+      { damage: 11, ranged: true, cooldown: 1.05, color: "#bc75ff", effect: "shadow", projectile: "bossShadow", shake: 11 },
+      { damage: 7, ranged: true, cooldown: 1.2, color: "#57e6ff", effect: "signal", projectile: "bossSignal", shake: 6 },
+      { damage: 14, ranged: false, cooldown: 1.55, color: "#ff9f43", effect: "slam", shake: 15 },
+      { damage: 12, ranged: true, cooldown: 1.0, color: "#b9ee6a", effect: "nova", projectile: "bossNova", shake: 12 }
+    ];
+
+    const minionTypes = [
+      { id: "scrapper", name: "HURDACI", unlock: 1, hp: 0, speed: 90, width: 48, height: 62, color: "#9b3240", dark: "#411c2e", accent: "#ffbe4f", ranged: false },
+      { id: "runner", name: "KOŞUCU", unlock: 3, hp: -1, speed: 145, width: 42, height: 58, color: "#b65c27", dark: "#572b25", accent: "#fff06a", ranged: false },
+      { id: "bulwark", name: "KALKANLI", unlock: 5, hp: 4, speed: 70, width: 60, height: 72, color: "#496078", dark: "#202e49", accent: "#5fe6ed", ranged: false },
+      { id: "spark", name: "KIVILCIMCI", unlock: 7, hp: 1, speed: 84, width: 50, height: 64, color: "#58418e", dark: "#281f4e", accent: "#ff67b1", ranged: true }
+    ];
+
+    function chapterIndexForWave(currentWave) {
+      return Math.min(Math.floor((currentWave - 1) / 2), chapters.length - 1);
+    }
+
+    function beginChapterIntro() {
+      state = "intro";
+      chapterIntroTimer = 0;
+      chapterIntroIndex = chapterIndexForWave(wave);
+      chapterIntroStartX = player.x;
+      chapterStartX = player.x;
+      player.cinematicWalking = true;
+      waveTimer = 1;
+      tabOpen = false;
+      musicBeat = 0;
+      playSound(220, .45, "sine");
+    }
+
+    function playSound(frequency, duration, waveform = "square", level = 1) {
+      const AudioContextType = window.AudioContext || window.webkitAudioContext;
+      if (!audioUnlocked || !AudioContextType || settings.volume <= 0 || !audioContext) return;
+      if (audioContext.state === "suspended") audioContext.resume();
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      const now = audioContext.currentTime;
+      oscillator.type = waveform;
+      oscillator.frequency.setValueAtTime(frequency, now);
+      gain.gain.setValueAtTime(settings.volume * .12 * level, now);
+      gain.gain.exponentialRampToValueAtTime(.001, now + duration);
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start(now);
+      oscillator.stop(now + duration);
+    }
+
+    function unlockAudio() {
+      const AudioContextType = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextType) return;
+      audioUnlocked = true;
+      if (!audioContext) audioContext = new AudioContextType();
+      if (audioContext.state === "suspended") audioContext.resume();
+    }
+
+    function updateMusic(dt) {
+      if (!audioUnlocked || !audioContext || audioContext.state !== "running" || settings.volume <= 0) return;
+      musicTimer -= dt;
+      if (musicTimer > 0) return;
+      const melody = [
+        [220, 277, 330, 277],
+        [196, 233, 294, 233],
+        [174, 220, 262, 220],
+        [164, 196, 247, 196],
+        [146, 185, 220, 185]
+      ][chapterIndexForWave(wave)];
+      playSound(melody[musicBeat % melody.length], .58, "sine", .18);
+      musicBeat++;
+      musicTimer = .72;
+    }
+
+    function setSettingsOpen(open) {
+      settingsOpen = open;
+      settingsPanel.hidden = !open;
+      if (open) document.getElementById("settingsClose").focus();
+      else canvas.focus();
+    }
+
+    function startRun(chapterIndex = 0, continueFromCheckpoint = false) {
+      const suit = suits[selectedSuit];
+      player = {
+        x: 120, y: 390, w: 54, h: 70,
+        hp: 100, maxHp: 100, speed: suit.speed * 1.25, cinematicWalking: false,
+        suit: suit, facing: 1, attackCooldown: 0,
+        attackTimer: 0, attackType: "", attackVariant: 0,
+        combo: 0, comboTimer: 0, comboStep: 0,
+        powerCooldown: 0, powerTimer: 0,
+        dashCooldown: 0, dashTimer: 0, dashX: 0, dashY: 0
+      };
+      enemies = [];
+      projectiles = [];
+      particles = [];
+      pickups = [];
+      bossSpawned = false;
+      waveKills = 0;
+      if (!continueFromCheckpoint) {
+        totalKills = 0;
+        completedChapter = -1;
+        score = 0;
+      }
+      cinematicTimer = 0;
+      cinematicMode = "";
+      tabOpen = false;
+      wave = chapterIndex * 2 + 1;
+      waveTimer = 0;
+      shake = 0;
+      invincible = 0;
+      cameraX = 0;
+      settingsOpen = false;
+      settingsPanel.hidden = true;
+      beginChapterIntro();
+    }
+
+    function reset() {
+      startRun(0, false);
+    }
+
+    function continueRun() {
+      const nextChapter = completedChapter + 1;
+      if (nextChapter >= chapters.length) {
+        state = "start";
+        startTimer = 1.5;
+        return;
+      }
+      startRun(nextChapter, true);
+    }
+
+    function rect(x, y, w, h, color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(
+        Math.round(x * PIXEL_DENSITY) / PIXEL_DENSITY,
+        Math.round(y * PIXEL_DENSITY) / PIXEL_DENSITY,
+        Math.round(w * PIXEL_DENSITY) / PIXEL_DENSITY,
+        Math.round(h * PIXEL_DENSITY) / PIXEL_DENSITY
+      );
+    }
+
+    function text(str, x, y, size, color, align = "left") {
+      ctx.font = `900 ${size}px "Courier New", monospace`;
+      ctx.textAlign = align;
+      ctx.fillStyle = "#05060a";
+      ctx.fillText(str, x + 3, y + 3);
+      ctx.fillStyle = color;
+      ctx.fillText(str, x, y);
+    }
+
+    function intersects(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x &&
+             a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+
+    function burst(x, y, color, count = 10) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 40 + Math.random() * 170;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: .25 + Math.random() * .55,
+          size: 2 + Math.floor(Math.random() * 5),
+          color
+        });
+      }
+    }
+
+    function bossImpact(enemy) {
+      const profile = enemy.profile;
+      const x = enemy.x - cameraX + enemy.w / 2;
+      const y = enemy.y + enemy.h / 2;
+      const count = profile.effect === "slam" ? 34 : profile.effect === "nova" ? 28 : 18;
+      burst(x, y, profile.color, count);
+      if (profile.effect === "slash") burst(x, y, "#fff1a1", 8);
+      if (profile.effect === "shadow") burst(x, y, "#e5c4ff", 14);
+      if (profile.effect === "signal") burst(x, y, "#ffffff", 10);
+      if (profile.effect === "slam") burst(x, y + 20, "#ffd27a", 16);
+      if (profile.effect === "nova") burst(x, y, "#ffffff", 16);
+      shake = Math.max(shake, profile.shake);
+    }
+
+    function advanceWave() {
+      const previousChapter = chapterIndexForWave(wave);
+      wave++;
+      waveKills = 0;
+      if (chapterIndexForWave(wave) !== previousChapter) beginChapterIntro();
+      else waveTimer = 1.5;
+    }
+
+    function spawnEnemy() {
+      if (wave % 2 === 0) {
+        if (!bossSpawned && !enemies.some(e => e.boss)) {
+          const chapterIndex = chapterIndexForWave(wave);
+          const titan = chapterIndex === chapters.length - 1;
+          const profile = bossProfiles[chapterIndex];
+          const hp = titan ? 100 : 80 + wave * 8;
+          enemies.push({
+            x: player.x + 520, y: 350, w: 92, h: 112,
+            hp, maxHp: hp, speed: 92 + wave,
+            timer: 0, attackCooldown: profile.cooldown, hitStun: 0, elite: true, boss: true,
+            ranged: profile.ranged, attackDamage: profile.damage, profile,
+            villain: titan ? "titan" : "regent",
+            chapterIndex,
+            bossName: chapters[chapterIndex].boss
+          });
+          bossSpawned = true;
+        }
+        return;
+      }
+      const availableTypes = minionTypes.filter(type => type.unlock <= wave);
+      const type = availableTypes[Math.floor(Math.random() * availableTypes.length)];
+      const elite = wave >= 3 && Math.random() < .2;
+      const hp = Math.max(2, 3 + Math.floor(wave / 2) + type.hp + (elite ? wave : 0));
+      enemies.push({
+        x: player.x + 460 + Math.random() * 120,
+        y: 350 + Math.random() * 95,
+        w: type.width + (elite ? 6 : 0),
+        h: type.height + (elite ? 6 : 0),
+        hp,
+        maxHp: hp,
+        speed: type.speed + wave * 4 + Math.random() * 18,
+        timer: Math.random() * 1.5,
+        attackCooldown: .7 + Math.random() * .5,
+        hitStun: 0,
+        elite,
+        type: type.id,
+        name: type.name,
+        palette: type,
+        ranged: type.ranged,
+        attackDamage: (type.id === "bulwark" ? 9 : 5) + Math.floor(wave / 3)
+      });
+    }
+
+    function attack() {
+      if (state !== "playing" || player.attackCooldown > 0) return;
+      const suit = player.suit;
+      if (player.comboTimer <= 0) player.comboStep = 0;
+      const variant = player.comboStep;
+      playSound(190 + variant * 65, .09, "square");
+      const reach = [78, 88, 104][variant] + (suit.attackStyle === "hook" ? 14 : 0);
+      const heavyStyle = ["hammer","slam","quake"].includes(suit.attackStyle);
+      const damage = [3, 4, 6][variant] + (heavyStyle ? 2 : 0);
+      player.attackType = "melee";
+      player.attackVariant = variant;
+      player.attackTimer = [.2, .24, .36][variant];
+      player.attackCooldown = [.23, .27, .38][variant];
+      player.comboStep = (variant + 1) % 3;
+      player.comboTimer = .85;
+      let hits = 0;
+      for (const enemy of enemies) {
+        const forward = (enemy.x - player.x) * player.facing;
+        if (forward > 0 && forward < reach && Math.abs(enemy.y - player.y) < 48) {
+          enemy.hp -= damage;
+          enemy.x += player.facing * ([16, 24, 42][variant]);
+          enemy.hitStun = [.18, .24, .38][variant];
+          hits++;
+          burst(enemy.x - cameraX, enemy.y + 40, suit.powerColor, 7 + variant * 2);
+        }
+      }
+      if (hits) {
+        player.combo += hits;
+        player.comboTimer = 2.2;
+        score += hits * 20;
+      }
+      burst(player.x - cameraX + (player.facing > 0 ? 58 : 12), player.y + 36, suit.powerColor, 4);
+    }
+
+    function firePower() {
+      if (state !== "playing" || player.powerCooldown > 0) return;
+      const suit = player.suit;
+      playSound(430, .18, "sawtooth");
+      player.powerCooldown = suit.powerCooldown;
+      player.powerTimer = .24;
+      projectiles.push({
+        x: player.x + (player.facing > 0 ? player.w : -16),
+        y: player.y + 34,
+        w: suit.powerType === "wave" ? 28 : 18,
+        h: suit.powerType === "pulse" ? 18 : 14,
+        vx: player.facing * suit.powerSpeed,
+        vy: 0,
+        speed: suit.powerSpeed,
+        damage: suit.powerDamage,
+        color: suit.powerColor,
+        type: suit.powerType,
+        owner: "player",
+        life: 1.8
+      });
+    }
+
+    function dash() {
+      if (state !== "playing" || player.dashCooldown > 0) return;
+      playSound(250, .12, "triangle");
+      let dx = (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0) + joystickVector.x;
+      let dy = (keys.has("KeyS") ? 1 : 0) - (keys.has("KeyW") ? 1 : 0) + joystickVector.y;
+      if (!dx && !dy) dx = player.facing;
+      const length = Math.hypot(dx, dy) || 1;
+      player.dashX = dx / length;
+      player.dashY = dy / length;
+      player.dashTimer = .18;
+      player.dashCooldown = 1.1;
+      invincible = Math.max(invincible, .3);
+    }
+
+    function update(dt) {
+      if (settingsOpen) return;
+      if (state === "intro" || state === "playing") updateMusic(dt);
+      if (state === "splash") {
+        splashTimer += dt;
+        if (splashTimer >= STUDIO_INTRO_DURATION) {
+          state = "start";
+          startTimer = 1.5;
+        }
+        return;
+      }
+      if (state === "start") {
+        startTimer += dt;
+        return;
+      }
+      if (state === "intro") {
+        chapterIntroTimer += dt;
+        const progress = Math.min(1, chapterIntroTimer / CHAPTER_INTRO_DURATION);
+        player.x = chapterIntroStartX + progress * 150;
+        player.facing = 1;
+        player.cinematicWalking = chapterIntroTimer < CHAPTER_INTRO_DURATION;
+        const targetCameraX = Math.max(0, player.x - W * .38);
+        cameraX += (targetCameraX - cameraX) * Math.min(1, dt * 3);
+        if (chapterIntroTimer >= CHAPTER_INTRO_DURATION) {
+          state = "playing";
+          waveTimer = 1;
+          player.cinematicWalking = false;
+        }
+        return;
+      }
+      if (state === "continue") {
+        deathTimer -= dt;
+        if (deathTimer <= 0) continueRun();
+        return;
+      }
+      if (state === "firstDeath") {
+        deathTimer -= dt;
+        if (deathTimer <= 0) {
+          state = "start";
+          startTimer = 1.5;
+        }
+        return;
+      }
+      if (state === "ending" || state === "after") {
+        cinematicTimer += dt;
+        if (cinematicMode === "sacrifice" && cinematicTimer >= 4 && cinematicTimer - dt < 4) {
+          shake = 24;
+          burst(player.x - cameraX + 30, player.y + 26, "#ffd75e", 100);
+        }
+        for (const p of particles) {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= .985;
+          p.vy *= .985;
+          p.life -= dt;
+        }
+        particles = particles.filter(p => p.life > 0);
+        shake = Math.max(0, shake - dt * 12);
+        if (state === "ending" && cinematicTimer >= 7) state = "after";
+        return;
+      }
+      if (state !== "playing") return;
+      invincible -= dt;
+      shake = Math.max(0, shake - dt * 18);
+      player.attackCooldown = Math.max(0, player.attackCooldown - dt);
+      player.attackTimer = Math.max(0, player.attackTimer - dt);
+      player.powerCooldown = Math.max(0, player.powerCooldown - dt);
+      player.powerTimer = Math.max(0, player.powerTimer - dt);
+      player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+      player.dashTimer = Math.max(0, player.dashTimer - dt);
+      player.comboTimer -= dt;
+      if (player.comboTimer <= 0) player.combo = 0;
+
+      let dx = (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0) + joystickVector.x;
+      let dy = (keys.has("KeyS") ? 1 : 0) - (keys.has("KeyW") ? 1 : 0) + joystickVector.y;
+      const inputMagnitude = Math.hypot(dx, dy);
+      if (inputMagnitude > 1) { dx /= inputMagnitude; dy /= inputMagnitude; }
+      if (dx) player.facing = Math.sign(dx);
+      const chapterLimit = chapterStartX + CHAPTER_TRAVEL_DISTANCE;
+      const moveSpeed = player.dashTimer > 0 ? 760 : player.speed;
+      const moveX = player.dashTimer > 0 ? player.dashX : dx;
+      const moveY = player.dashTimer > 0 ? player.dashY : dy;
+      player.x = Math.max(32, Math.min(chapterLimit, player.x + moveX * moveSpeed * dt));
+      player.y = Math.max(350, Math.min(H - 78, player.y + moveY * moveSpeed * dt));
+      const targetCameraX = Math.max(0, player.x - W * .38);
+      cameraX += (targetCameraX - cameraX) * Math.min(1, dt * 7);
+      waveTimer -= dt;
+      const targetCount = 3 + Math.min(5, Math.floor(wave / 2));
+      if (waveTimer <= 0 && (wave % 2 === 0
+        ? enemies.length === 0 && !bossSpawned
+        : waveKills + enemies.length < targetCount)) {
+        spawnEnemy();
+        waveTimer = wave % 2 === 0 ? 1.2 : Math.max(.35, 1.05 - wave * .025);
+      }
+
+      for (const p of projectiles) {
+        if (p.x < cameraX - 40 || p.x > cameraX + W + 80) {
+          p.life = 0;
+          continue;
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.owner === "player") {
+          for (const e of enemies) {
+            if (p.life > 0 && Math.abs(p.y - (e.y + e.h * .5)) < 46 &&
+                p.x < e.x + e.w && p.x + p.w > e.x) {
+              p.life = 0;
+              e.hp -= p.damage;
+              e.hitStun = .2;
+              e.x += Math.sign(p.vx) * 24;
+              score += 10;
+              burst(p.x - cameraX, p.y, p.color, 8);
+            }
+          }
+        } else if (invincible <= 0 && intersects(player, p)) {
+          p.life = 0;
+          player.hp -= Math.max(1, Math.ceil(p.damage * .7));
+          invincible = .65;
+          shake = p.shake || 6;
+          burst(player.x - cameraX + 28, player.y + 35, p.color, p.impactCount || 10);
+          playSound(100, .14, "sawtooth");
+        }
+      }
+      projectiles = projectiles.filter(p => p.life > 0 && p.x > cameraX - 40 && p.x < cameraX + W + 80);
+
+      for (const e of enemies) {
+        e.attackCooldown -= dt;
+        if (e.hitStun > 0) {
+          e.hitStun -= dt;
+        } else {
+          const dxToPlayer = player.x + player.w / 2 - (e.x + e.w / 2);
+          const dyToPlayer = player.y - e.y;
+          if (Math.abs(dyToPlayer) > 12) {
+            e.y += Math.sign(dyToPlayer) * Math.min(Math.abs(dyToPlayer), e.speed * .55 * dt);
+          }
+          const distance = Math.abs(dxToPlayer);
+          if (e.ranged && distance > 120 && distance < 360 && Math.abs(dyToPlayer) < 44) {
+            if (e.attackCooldown <= 0) {
+              const direction = Math.sign(dxToPlayer);
+              projectiles.push({
+                x: e.x + (direction > 0 ? e.w : -14),
+                y: e.y + 31, w: 15, h: 12, vx: direction * (300 + wave * 12), vy: 0,
+                  damage: e.attackDamage,
+                  color: e.boss ? e.profile.color : e.palette.accent,
+                  type: e.boss ? e.profile.projectile : "enemyBolt",
+                  owner: "enemy", life: 2,
+                  shake: e.boss ? e.profile.shake : 6,
+                  impactCount: e.boss ? 18 : 10
+              });
+                e.attackCooldown = e.boss ? e.profile.cooldown : Math.max(.85, 1.8 - wave * .035);
+            }
+          } else if (distance > (e.boss ? 76 : 56)) {
+            e.x += Math.sign(dxToPlayer) * e.speed * dt;
+          } else if (Math.abs(dyToPlayer) < 34 && e.attackCooldown <= 0) {
+            e.attackCooldown = e.boss ? e.profile.cooldown : Math.max(.6, 1.05 - wave * .035);
+            if (invincible <= 0) {
+              player.hp -= e.boss ? e.profile.damage : Math.max(2, e.attackDamage - 2);
+              invincible = e.boss ? .8 : .65;
+              player.x += Math.sign(dxToPlayer) * 18;
+              if (e.boss) bossImpact(e);
+              else {
+                shake = 7;
+                burst(player.x - cameraX + 28, player.y + 34, "#ffb000", 10);
+              }
+              playSound(e.boss ? 85 : 115, .16, "sawtooth");
+            }
+          }
+        }
+      }
+
+      for (const e of enemies) {
+        if (e.hp <= 0) {
+          score += e.boss ? 1000 : e.elite ? 250 : 100;
+          totalKills++;
+          if (e.boss) playSound(520, .32, "sine");
+          if (!e.boss) waveKills++;
+          burst(e.x - cameraX + e.w / 2, e.y + e.h / 2, e.elite ? "#ffb000" : "#e13a20", 18);
+          if (e.boss) {
+            completedChapter = Math.max(completedChapter, e.chapterIndex);
+            if (e.villain === "titan") {
+              cinematicMode = "sacrifice";
+              cinematicTimer = 0;
+              player.x = 390;
+              player.y = 350;
+              cameraX = 0;
+              state = "ending";
+            } else {
+              advanceWave();
+            }
+            bossSpawned = false;
+          }
+          if (Math.random() < .09) pickups.push({ x: e.x, y: e.y, w: 16, h: 16, vy: 35 });
+        }
+      }
+      enemies = enemies.filter(e => e.hp > 0);
+      if (state === "playing" && wave % 2 !== 0 &&
+          waveKills >= targetCount && enemies.length === 0) {
+        advanceWave();
+      }
+
+      for (const p of pickups) {
+        p.x -= 55 * dt;
+        p.y += Math.sin(performance.now() / 180) * p.vy * dt;
+        if (intersects(player, p)) {
+          p.x = -100;
+          player.hp = Math.min(player.maxHp, player.hp + 25);
+          score += 50;
+        }
+      }
+      pickups = pickups.filter(p => p.x > -30);
+
+      for (const p of particles) {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= .98;
+        p.vy *= .98;
+        p.life -= dt;
+      }
+      particles = particles.filter(p => p.life > 0);
+
+      if (player.hp <= 0) {
+        player.hp = 0;
+        if (state === "playing") {
+          if (completedChapter < 0) {
+            state = "firstDeath";
+            deathTimer = 2.5;
+          } else {
+            state = "continue";
+            deathTimer = 5;
+          }
+        }
+      }
+    }
+
+    function drawSky() {
+      const theme = chapters[chapterIndexForWave(wave)];
+      const gradient = ctx.createLinearGradient(0, 0, 0, H);
+      gradient.addColorStop(0, theme.sky);
+      gradient.addColorStop(.62, theme.horizon);
+      gradient.addColorStop(1, theme.ground);
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, W, H);
+
+      const cloudOffset = (cameraX * .08) % (W + 180);
+      for (let i = 0; i < 6; i++) {
+        const x = ((i * 205 - cloudOffset) % (W + 180) + W + 180) % (W + 180) - 70;
+        const y = 55 + (i % 3) * 55;
+        rect(x, y + 8, 58, 12, "rgba(201,226,255,.16)");
+        rect(x + 13, y, 34, 24, "rgba(201,226,255,.16)");
+        rect(x + 5, y + 19, 50, 7, "rgba(201,226,255,.16)");
+      }
+      rect(760, 92, 40, 40, "rgba(255,215,95,.7)");
+      rect(750, 102, 60, 20, "rgba(255,215,95,.35)");
+      rect(0, 370, W, 170, theme.ground);
+      rect(0, 360, W, 10, theme.accent);
+
+      for (let i = 0; i < 14; i++) {
+        const h = 70 + (i * 47 % 110);
+        const x = ((i * 74 - 20 - cameraX * .2) % (W + 74) + W + 74) % (W + 74) - 50;
+        const top = 360 - h;
+        rect(x, top, 58, h, i % 2 ? "#242b45" : "#1c2943");
+        rect(x - 3, top, 64, 5, theme.accent);
+        for (let row = 0; row < Math.floor(h / 24); row++) {
+          for (let col = 0; col < 3; col++) {
+            const lit = (i * 7 + row * 3 + col) % 4 !== 0;
+            rect(x + 7 + col * 16, top + 12 + row * 22, 8, 11,
+              lit ? (row % 2 ? "rgba(255,201,87,.72)" : "rgba(108,235,255,.62)") : "#101a2b");
+          }
+        }
+        if (i % 3 === 0) {
+          rect(x + 12, top + h - 24, 34, 5, theme.accent);
+          rect(x + 16, top + h - 19, 4, 12, "#182033");
+          rect(x + 38, top + h - 19, 4, 12, "#182033");
+        }
+      }
+
+      for (let i = 0; i < 26; i++) {
+        const x = ((i * 137 + 40 - cameraX * .08) % W + W) % W;
+        const y = 20 + (i * 71 % 220);
+        rect(x, y, i % 3 === 0 ? 3 : 2, i % 3 === 0 ? 3 : 2, "#f7e9ae");
+      }
+
+      rect(0, 414, W, 126, "#141b31");
+      rect(0, 406, W, 8, "#e29c51");
+      const tileOffset = (cameraX * .75) % 64;
+      for (let x = -tileOffset; x < W + 64; x += 64) {
+        rect(x, 416, 2, 124, "rgba(175,197,225,.12)");
+        rect(x + 8, 428, 32, 4, "rgba(255,255,255,.08)");
+      }
+      for (let i = 0; i < 5; i++) {
+        const x = ((i * 260 - cameraX * .92) % (W + 100) + W + 100) % (W + 100) - 45;
+        rect(x, 348, 5, 58, "#23243b");
+        rect(x - 12, 344, 29, 7, theme.accent);
+        rect(x - 7, 351, 19, 3, "#ffde77");
+      }
+      for (let i = 0; i < 4; i++) {
+        const x = ((i * 330 + 90 - cameraX) % (W + 80) + W + 80) % (W + 80) - 35;
+        rect(x, 379, 30, 27, "#8c603c");
+        rect(x + 4, 384, 22, 4, "#d39450");
+        rect(x + 12, 384, 4, 22, "#523b36");
+      }
+    }
+
+    function drawPlayer() {
+      if (invincible > 0 && Math.floor(invincible * 15) % 2 === 0) return;
+      const x = Math.round(player.x - cameraX), y = Math.round(player.y);
+      const suit = player.suit || suits[selectedSuit];
+      const primary = suit.primary, secondary = suit.secondary, accent = suit.accent, dark = suit.dark;
+      const heavy = ["bulwark","heavy","colossus"].includes(suit.style);
+      const walking = player.cinematicWalking || ["KeyA","KeyD","KeyW","KeyS"].some(key => keys.has(key));
+      const step = Math.sin(performance.now() / 95) * (walking ? 4 : 0);
+      ctx.save();
+      if (player.facing < 0) {
+        ctx.translate(x * 2 + 68, 0);
+        ctx.scale(-1, 1);
+      }
+      rect(x + 13, y + 67, 40, 5, "rgba(0,0,0,.42)");
+      rect(x + 17, y + 2, 23, 3, dark);
+      rect(x + 12, y + 5, 32, 19, dark);
+      rect(x + 15, y + 7, 26, 15, primary);
+      rect(x + 20, y + 9, 17, 8, secondary);
+      rect(x + 23, y + 12, 12, 3, accent);
+      rect(x + 17, y + 18, 4, 4, dark);
+      rect(x + 36, y + 18, 4, 4, dark);
+      rect(x + 10, y + 24, 38, 27, dark);
+      rect(x + 13, y + 25, 32, 23, primary);
+      rect(x + 18, y + 25, 22, 16, secondary);
+      rect(x + 22, y + 29, 14, 11, primary);
+      rect(x + 25, y + 31, 8, 7, accent);
+      rect(x + 3, y + 28, 12, heavy ? 23 : 21, dark);
+      rect(x + 5, y + 30, 8, 18, primary);
+      rect(x + 43, y + 28, 12, heavy ? 23 : 21, dark);
+      rect(x + 45, y + 30, 8, 18, primary);
+      rect(x + 2, y + 47, 13, 6, secondary);
+      rect(x + 45, y + 47, 13, 6, secondary);
+      rect(x + 15, y + 48, 14, 19 + step, dark);
+      rect(x + 31, y + 48, 14, 19 - step, dark);
+      rect(x + 17, y + 49, 10, 14 + step, primary);
+      rect(x + 33, y + 49, 10, 14 - step, primary);
+      rect(x + 14, y + 63 + step, 15, 6, secondary);
+      rect(x + 30, y + 63 - step, 15, 6, secondary);
+      rect(x + 21, y + 43, 6, 3, accent);
+      rect(x + 37, y + 43, 6, 3, accent);
+      rect(x + 20, y + 7, 3, 5, accent);
+      rect(x + 36, y + 7, 3, 5, accent);
+      rect(x + 21, y + 26, 6, 2, "#fff1a1");
+      rect(x + 33, y + 26, 6, 2, "#fff1a1");
+      rect(x + 20, y + 38, 6, 2, dark);
+      rect(x + 34, y + 38, 6, 2, dark);
+      rect(x + 17, y + 53, 4, 8, accent);
+      rect(x + 37, y + 53, 4, 8, accent);
+      if (heavy) {
+        rect(x + 7, y + 24, 8, 27, secondary);
+        rect(x + 43, y + 24, 8, 27, secondary);
+      }
+      switch (suit.style) {
+        case "bastion":
+          rect(x + 9, y + 25, 9, 17, "#f29e35");
+          rect(x + 39, y + 25, 9, 17, "#f29e35");
+          rect(x + 20, y + 42, 4, 8, dark);
+          rect(x + 28, y + 42, 4, 8, dark);
+          break;
+        case "crest":
+          rect(x + 25, y - 5, 7, 9, secondary);
+          rect(x + 12, y + 14, 33, 4, accent);
+          rect(x + 24, y + 28, 12, 12, accent);
+          break;
+        case "sun":
+          rect(x + 17, y + 3, 5, 5, secondary);
+          rect(x + 27, y - 4, 5, 9, secondary);
+          rect(x + 37, y + 3, 5, 5, secondary);
+          rect(x + 21, y + 44, 18, 5, secondary);
+          break;
+        case "bulwark":
+          rect(x + 1, y + 23, 16, 20, secondary);
+          rect(x + 40, y + 23, 17, 20, secondary);
+          rect(x + 3, y + 27, 8, 5, accent);
+          rect(x + 46, y + 27, 8, 5, accent);
+          rect(x + 20, y + 27, 20, 4, accent);
+          break;
+        case "ranger":
+          rect(x + 13, y + 12, 31, 5, accent);
+          rect(x + 25, y + 25, 8, 18, dark);
+          rect(x + 29, y + 27, 4, 14, accent);
+          rect(x + 4, y + 33, 9, 10, accent);
+          break;
+        case "specter":
+          rect(x + 8, y + 5, 8, 19, dark);
+          rect(x + 41, y + 5, 8, 19, dark);
+          rect(x + 17, y + 10, 25, 5, accent);
+          rect(x + 19, y + 37, 22, 4, "#a86cff");
+          break;
+        case "wingless":
+          rect(x + 5, y + 23, 15, 11, secondary);
+          rect(x + 39, y + 23, 15, 11, secondary);
+          rect(x + 9, y + 19, 7, 7, primary);
+          rect(x + 43, y + 19, 7, 7, primary);
+          rect(x + 25, y + 26, 8, 19, accent);
+          break;
+        case "heavy":
+          rect(x + 6, y + 25, 12, 24, secondary);
+          rect(x + 40, y + 25, 12, 24, secondary);
+          rect(x + 17, y + 42, 25, 7, "#b08a42");
+          rect(x + 25, y + 25, 10, 16, accent);
+          break;
+        case "nano":
+          for (let i = 0; i < 4; i++) rect(x + 18 + i * 7, y + 26, 3, 17, i % 2 ? accent : secondary);
+          rect(x + 12, y + 8, 5, 13, accent);
+          rect(x + 42, y + 8, 5, 13, accent);
+          break;
+        case "striker":
+          rect(x + 8, y + 22, 12, 12, "#d5d9df");
+          rect(x + 39, y + 27, 12, 9, secondary);
+          rect(x + 22, y + 26, 17, 4, accent);
+          rect(x + 27, y + 42, 6, 7, secondary);
+          break;
+        case "tide":
+          rect(x + 8, y + 22, 11, 12, secondary);
+          rect(x + 40, y + 22, 11, 12, secondary);
+          rect(x + 18, y + 27, 22, 4, "#51f1d6");
+          rect(x + 22, y + 34, 14, 4, "#51f1d6");
+          break;
+        case "colossus":
+          rect(x + 4, y + 23, 15, 17, secondary);
+          rect(x + 39, y + 23, 15, 17, secondary);
+          rect(x + 22, y + 25, 13, 19, "#fff1a1");
+          rect(x + 25, y + 29, 7, 11, accent);
+          rect(x + 17, y + 47, 8, 18, secondary);
+          rect(x + 35, y + 47, 8, 18, secondary);
+          break;
+      }
+      rect(x + 49, y + 34, 11, 7, dark);
+      rect(x + 56, y + 35, 10, 8, primary);
+      rect(x + 63, y + 36, 5, 6, secondary);
+      if (player.attackTimer > 0 && player.attackType === "melee") {
+        if (suit.attackStyle === "hammer") {
+          rect(x + 39, y + 10, 12, 27, dark);
+          rect(x + 43, y + 8, 15, 14, secondary);
+        } else if (suit.attackStyle === "elbow") {
+          rect(x + 42, y + 28, 20, 12, dark);
+          rect(x + 50, y + 26, 17, 10, primary);
+          rect(x + 62, y + 27, 8, 8, secondary);
+        } else if (suit.attackStyle === "uppercut") {
+          rect(x + 42, y + 18, 12, 25, dark);
+          rect(x + 47, y + 10, 12, 18, primary);
+          rect(x + 53, y + 7, 10, 10, secondary);
+        } else if (suit.attackStyle === "slash" || suit.attackStyle === "crosscut") {
+          rect(x + 51, y + 25, 28, 6, accent);
+          rect(x + 58, y + 18, 23, 5, suit.powerColor);
+          rect(x + 62, y + 34, 22, 5, suit.powerColor);
+          if (player.attackVariant === 2) rect(x + 48, y + 16, 42, 4, "#fff4a8");
+        } else if (suit.attackStyle === "spin") {
+          rect(x + 49, y + 18, 29, 6, secondary);
+          rect(x + 55, y + 26, 30, 6, primary);
+          rect(x + 48, y + 35, 38, 4, suit.powerColor);
+        } else if (suit.attackStyle === "guard") {
+          rect(x + 48, y + 21, 17, 29, secondary);
+          rect(x + 53, y + 26, 9, 18, accent);
+        } else if (suit.attackStyle === "hook") {
+          rect(x + 49, y + 29, 27, 11, dark);
+          rect(x + 59, y + 27, 18, 14, primary);
+          rect(x + 70, y + 30, 10, 8, secondary);
+        } else if (suit.attackStyle === "slam") {
+          rect(x + 18, y + 48, 14, 17, dark);
+          rect(x + 18, y + 58, 38, 7, suit.powerColor);
+          rect(x + 49, y + 51, 15, 12, secondary);
+        } else if (suit.attackStyle === "flash") {
+          rect(x + 49, y + 24, 34, 4, "#fff");
+          rect(x + 54, y + 31, 37, 5, suit.powerColor);
+          rect(x + 49, y + 40, 31, 4, "#fff");
+        } else if (suit.attackStyle === "quake") {
+          rect(x + 39, y + 28, 15, 23, dark);
+          rect(x + 45, y + 34, 22, 14, secondary);
+          rect(x + 24, y + 61, 43, 4, suit.powerColor);
+        } else {
+          const reach = 58 + player.attackVariant * 9;
+          rect(x + 48, y + 29 - player.attackVariant * 4, reach - 33, 13, dark);
+          rect(x + 57, y + 31 - player.attackVariant * 4, reach - 34, 9, primary);
+          rect(x + reach, y + 31 - player.attackVariant * 4, 10, 9, secondary);
+        }
+      }
+      if (player.powerTimer > 0) {
+        if (["flame","flare","ember"].includes(suit.powerType)) {
+          rect(x + 53, y + 34, 18, 14, "#ff512e");
+          rect(x + 60, y + 30, 13, 16, suit.powerColor);
+          rect(x + 66, y + 34, 10, 10, "#fff2bc");
+        } else if (["arc","spark","cross"].includes(suit.powerType)) {
+          rect(x + 55, y + 34, 13, 10, suit.powerColor);
+          rect(x + 63, y + 28, 8, 8, "#fff");
+          rect(x + 69, y + 37, 10, 5, suit.powerColor);
+        } else if (["wave","tide"].includes(suit.powerType)) {
+          rect(x + 54, y + 33, 17, 5, suit.powerColor);
+          rect(x + 61, y + 39, 19, 5, "#fff2bc");
+          rect(x + 54, y + 45, 17, 4, suit.powerColor);
+        } else {
+          rect(x + 54, y + 31, 18, 18, suit.powerColor);
+          rect(x + 59, y + 34, 10, 12, "#fff2bc");
+          rect(x + 67, y + 36, 8, 8, suit.powerColor);
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawProjectile(p) {
+      const x = Math.round(p.x - cameraX), y = Math.round(p.y);
+      const trail = p.vx >= 0 ? -1 : 1;
+      const flicker = Math.floor(performance.now() / 45) % 2;
+      if (p.type === "bossShadow") {
+        rect(x - 3, y - 3, p.w + 6, p.h + 6, "rgba(188,117,255,.3)");
+        rect(x, y, p.w, p.h, p.color);
+        rect(x + 4, y + 3, 7, 6, "#fff");
+      } else if (p.type === "bossSignal") {
+        rect(x - 4, y + 4, p.w + 8, 4, p.color);
+        rect(x + 4, y, 5, p.h, "#fff");
+        rect(x + 10, y + 3, 4, p.h - 4, p.color);
+      } else if (p.type === "bossNova") {
+        rect(x, y + 4, p.w, 4, p.color);
+        rect(x + 5, y, 5, p.h, "#fff");
+        rect(x + 11, y + 3, 4, p.h - 3, p.color);
+      } else if (p.type === "flame" || p.type === "flare") {
+        rect(x + trail * 10, y + 3, 10, 8, "#ff4b22");
+        rect(x + trail * 5, y + flicker, 12, 12, p.color);
+        rect(x + 2, y + 3, 12, 8, "#fff4a8");
+        rect(x + 9, y + flicker - 4, 6, 6, "#fff");
+      } else if (p.type === "ember") {
+        rect(x + trail * 13, y + 4, 12, 9, "#e84b22");
+        rect(x + trail * 6, y + 1, 13, 14, p.color);
+        rect(x + 3, y + 3, 12, 10, "#ffd269");
+        rect(x + 10, y + 5, 7, 6, "#fff");
+      } else if (p.type === "orb" || p.type === "nova" || p.type === "pulse") {
+        rect(x - 4, y - 3, p.w + 8, p.h + 6, "rgba(255,255,255,.2)");
+        rect(x, y, p.w, p.h, p.color);
+        rect(x + 4, y + 3, Math.max(4, p.w - 8), Math.max(4, p.h - 6), "#fff5c4");
+        if (p.type === "nova") rect(x + p.w / 2 - 2, y - 7, 4, p.h + 14, p.color);
+      } else if (p.type === "arc") {
+        rect(x + trail * 12, y + 5, 9, 4, p.color);
+        rect(x + 2, y + flicker, 7, 5, "#fff");
+        rect(x + 7, y + 5, 8, 4, p.color);
+        rect(x + 13, y + 1, 8, 5, p.color);
+      } else if (p.type === "spark") {
+        rect(x + 3, y + 4, 6, 6, p.color);
+        rect(x + 9, y + 1, 5, 5, "#fff");
+        rect(x + 13, y + 6, 6, 5, p.color);
+        rect(x + 19, y + 2, 5, 5, "#fff36a");
+      } else if (p.type === "shard") {
+        rect(x + 2, y + 5, 20, 5, p.color);
+        rect(x + 8, y + 1, 10, 13, "#f5d6ff");
+        rect(x + 17, y + 4, 10, 6, p.color);
+      } else if (p.type === "wave") {
+        rect(x, y + 2, p.w, 4, p.color);
+        rect(x + 5, y + 7, p.w - 4, 4, "#fff0a0");
+        rect(x + 10, y + 12, p.w - 10, 4, p.color);
+      } else if (p.type === "cross") {
+        rect(x + 5, y, 8, p.h, p.color);
+        rect(x, y + 4, p.w, 6, p.color);
+        rect(x + 7, y + 5, 5, 4, "#fff");
+      } else if (p.type === "tide") {
+        rect(x + 2, y + 1, p.w - 4, 3, p.color);
+        rect(x, y + 5, p.w, 4, "#d4fff8");
+        rect(x + 4, y + 10, p.w - 8, 3, p.color);
+      } else {
+        rect(x + trail * 7, y + 3, 10, 8, p.color);
+        rect(x + 3, y + 2, 14, 10, "#ff684f");
+        rect(x + 6, y + 4, 7, 6, "#fff");
+      }
+    }
+
+    function drawEnemy(e) {
+      const x = Math.round(e.x - cameraX), y = Math.round(e.y);
+      rect(
+        x + (e.boss ? 20 : 4),
+        y + (e.boss ? e.h - 4 : e.h - 3),
+        e.boss ? 52 : e.w - 8,
+        5,
+        "rgba(0,0,0,.42)"
+      );
+      if (e.boss) {
+        const titan = e.villain === "titan";
+        const chapter = chapters[e.chapterIndex || 0];
+        const main = chapter.color;
+        const armor = titan ? "#8876b0" : "#a5aaa4";
+        rect(x + 25, y + 4, 42, 18, "#20232a");
+        rect(x + 18, y + 18, 56, 32, main);
+        rect(x + 25, y + 21, 42, 18, armor);
+        rect(x + 30, y + 29, 12, 5, chapter.accent);
+        rect(x + 51, y + 29, 12, 5, chapter.accent);
+        rect(x + 12, y + 48, 68, 42, main);
+        rect(x + 21, y + 51, 50, 32, armor);
+        rect(x + 29, y + 55, 34, 24, main);
+        rect(x + 35, y + 58, 22, 16, titan ? "#b9ee6a" : "#63efff");
+        rect(x + 4, y + 51, 18, 40, main);
+        rect(x + 70, y + 51, 18, 40, main);
+        rect(x + 19, y + 87, 24, 24, main);
+        rect(x + 49, y + 87, 24, 24, main);
+        rect(x + 21, y + 103, 23, 8, "#272a31");
+        rect(x + 48, y + 103, 23, 8, "#272a31");
+        if (titan) {
+          rect(x + 15, y + 45, 8, 43, "#d5ad45");
+          rect(x + 69, y + 45, 8, 43, "#d5ad45");
+          for (let i = 0; i < 4; i++) rect(x + 29 + i * 10, y + 58, 5, 15, ["#e6bb55","#7dd5bb","#cf74cf","#ee5260"][i]);
+        } else {
+          rect(x + 26, y + 11, 40, 8, "#d7d9cd");
+          rect(x + 30, y + 24, 32, 5, "#4ce0ef");
+          rect(x + 34, y + 35, 24, 4, "#d3d5ca");
+          rect(x + 28, y + 43, 36, 5, "#8f2224");
+        }
+        rect(x + 12, y - 16, e.w - 24, 7, "#271229");
+        rect(x + 12, y - 16, (e.w - 24) * (e.hp / e.maxHp), 7, "#ff3150");
+        text(e.bossName || chapter.boss, x + e.w / 2, y - 23, 10, chapter.accent, "center");
+        return;
+      }
+      const palette = e.palette || minionTypes[0];
+      const stride = e.hitStun > 0 ? 0 : Math.sin(performance.now() / 90 + e.x) * 3;
+      const headWidth = e.type === "runner" ? 22 : 30;
+      const headX = x + (e.w - headWidth) / 2;
+      rect(x + 7, y + 20, e.w - 14, e.h - 27, palette.dark);
+      rect(x + 10, y + 23, e.w - 20, e.h - 33, palette.color);
+      rect(headX, y + 4, headWidth, 20, palette.dark);
+      rect(headX + 3, y + 7, headWidth - 6, 14, palette.color);
+      rect(headX + 4, y + 12, headWidth - 8, 4, palette.accent);
+      rect(x + 8, y + 24, e.w - 16, 5, palette.accent);
+      rect(x + 5, y + 27, 9, 17, palette.dark);
+      rect(x + e.w - 14, y + 27, 9, 17, palette.dark);
+      rect(x + 7, y + 29, 6, 12, palette.color);
+      rect(x + e.w - 13, y + 29, 6, 12, palette.color);
+      rect(x + 14, y + e.h - 17 + stride, 10, 15, palette.dark);
+      rect(x + e.w - 24, y + e.h - 17 - stride, 10, 15, palette.dark);
+      rect(x + 12, y + e.h - 5 + stride, 14, 5, palette.accent);
+      rect(x + e.w - 26, y + e.h - 5 - stride, 14, 5, palette.accent);
+      if (e.type === "bulwark") {
+        rect(x - 2, y + 23, 16, 28, palette.color);
+        rect(x + e.w - 14, y + 23, 16, 28, palette.color);
+        rect(x - 1, y + 28, 10, 8, palette.accent);
+      } else if (e.type === "runner") {
+        rect(x + e.w - 2, y + 20, 15, 5, "#f4d15d");
+        rect(x + 6, y + 5, 6, 8, palette.accent);
+      } else if (e.type === "spark") {
+        rect(x + e.w - 9, y + 24, 14, 24, "#27304d");
+        rect(x + e.w - 6, y + 28, 8, 12, palette.accent);
+        rect(x + 13, y + 31, e.w - 26, 4, "#e5d6ff");
+      } else {
+        rect(x + 12, y + 33, e.w - 24, 4, "#dbd6ca");
+      }
+      if (e.maxHp > 5) {
+        rect(x, y - 8, e.w, 4, "#271229");
+        rect(x, y - 8, e.w * Math.max(0, e.hp / e.maxHp), 4, palette.accent);
+        if (e.elite) text(e.name, x + e.w / 2, y - 11, 8, palette.accent, "center");
+      }
+    }
+
+    function drawHUD() {
+      rect(18, 18, 270, 44, "rgba(5,7,16,.9)");
+      rect(22, 22, 262, 36, "#25304a");
+      text("CAN", 30, 39, 13, "#fff");
+      rect(75, 27, 154, 12, "#211327");
+      rect(78, 30, 148 * (player.hp / player.maxHp), 6, player.hp > 30 ? "#48d967" : "#ffb000");
+      for (let i = 1; i < 10; i++) rect(78 + i * 14.8, 29, 2, 8, "#25304a");
+      text(`${Math.ceil(player.hp)}/100`, 276, 39, 11, "#fff", "right");
+      text(`SKOR ${String(score).padStart(6, "0")}`, 24, 82, 16, "#ffc400");
+      text(`DALGA ${wave}`, W - 30, 38, 16, "#63efff", "right");
+      const chapter = chapters[chapterIndexForWave(wave)];
+      text(`BÖLÜM ${chapterIndexForWave(wave) + 1}: ${chapter.title}`, W / 2, 38, 13, "#d8ecff", "center");
+      if (player.combo > 1 && player.comboTimer > 0) text(`KOMBO x${player.combo}`, W / 2, 68, 16, "#ffc400", "center");
+    }
+
+    function drawGameInfo() {
+      const chapterIndex = chapterIndexForWave(wave);
+      rect(W - 326, 62, 306, 112, "rgba(5,8,20,.94)");
+      rect(W - 326, 62, 306, 4, "#63efff");
+      text(`BÖLÜM ${chapterIndex + 1}: ${chapters[chapterIndex].title}`, W - 310, 87, 13, "#ffc400");
+      text(`BOSS: ${chapters[chapterIndex].boss}`, W - 310, 111, 13, "#eef4fa");
+      text(`YENİLEN DÜŞMAN: ${totalKills}`, W - 310, 137, 13, "#63efff");
+      text("TAB: KAPAT", W - 310, 160, 10, "#aab2c8");
+    }
+
+    function drawStudioIntro() {
+      const gradient = ctx.createRadialGradient(W / 2, 175, 10, W / 2, 175, 560);
+      gradient.addColorStop(0, "#27203d");
+      gradient.addColorStop(.55, "#111426");
+      gradient.addColorStop(1, "#05060d");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, W, H);
+
+      for (let i = 0; i < 54; i++) {
+        const x = ((i * 173 + splashTimer * (8 + i % 5)) % W + W) % W;
+        const y = 24 + (i * 97 % 465);
+        const size = i % 7 === 0 ? 3 : 2;
+        rect(x, y, size, size, i % 3 === 0 ? "rgba(255,221,135,.8)" : "rgba(177,208,255,.55)");
+      }
+
+      const pulse = 1 + Math.sin(splashTimer * 2.4) * .045;
+      ctx.save();
+      ctx.translate(W / 2, 168);
+      ctx.rotate(splashTimer * .12);
+      for (let i = 0; i < 16; i++) {
+        ctx.save();
+        ctx.rotate(i * Math.PI / 8);
+        rect(-4, -82, 8, 24, i % 2 ? "#b97732" : "#ffd46e");
+        rect(-2, -88, 4, 7, "#fff0b0");
+        ctx.restore();
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(W / 2, 168);
+      ctx.scale(pulse, pulse);
+      ctx.beginPath();
+      ctx.arc(0, 0, 55, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(255,220,130,.42)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      const core = ctx.createRadialGradient(-12, -16, 3, 0, 0, 44);
+      core.addColorStop(0, "#fff8d8");
+      core.addColorStop(.32, "#ffd46e");
+      core.addColorStop(1, "#b94c32");
+      ctx.fillStyle = core;
+      ctx.fillRect(-28, -28, 56, 56);
+      rect(-16, -16, 32, 32, "#fff0b0");
+      rect(-7, -7, 14, 14, "#ffffff");
+      ctx.restore();
+
+      ctx.globalAlpha = Math.min(1, Math.max(0, (splashTimer - 1.2) / 1.2));
+      text("INTI", W / 2, 306, 74, "#fff0b0", "center");
+      ctx.globalAlpha = Math.min(1, Math.max(0, (splashTimer - 2) / 1));
+      text("SUN-BEARER GAMES", W / 2, 342, 13, "#c7a86f", "center");
+      text("GÜNEŞ'İN MİRASI", W / 2, 397, 22, "#dce8ff", "center");
+      ctx.globalAlpha = Math.min(1, Math.max(0, (splashTimer - 3.5) / 1.2));
+      text("BİR MEHMET ANIL GÜNEŞ OYUNU", W / 2, 478, 10, "#8d96ad", "center");
+      ctx.globalAlpha = 1;
+      rect(W / 2 - 110, 512, 220, 2, "rgba(255,255,255,.12)");
+      rect(W / 2 - 110, 512, 220 * Math.min(1, splashTimer / STUDIO_INTRO_DURATION), 2, "#ffc400");
+    }
+
+    function drawChapterIntro() {
+      const chapter = chapters[chapterIntroIndex];
+      const story = chapterStories[chapterIntroIndex];
+      const glow = 5 + Math.floor(Math.sin(chapterIntroTimer * 5) * 3);
+      const dialogueIndex = chapterIntroTimer < 3.5 ? 0 : 1;
+      const speaker = dialogueIndex === 0 ? "MERKEZ" : player.suit.heroName;
+      const line = dialogueIndex === 0 ? story.guide : story.hero;
+      rect(0, 0, W, H, "rgba(3,5,12,.72)");
+      rect(W / 2 - 22 - glow, 54 - glow, 44 + glow * 2, 44 + glow * 2, "rgba(255,196,0,.2)");
+      rect(W / 2 - 19, 57, 38, 38, chapter.accent);
+      rect(W / 2 - 10, 66, 20, 20, "#fff1a1");
+      text(`BÖLÜM ${chapterIntroIndex + 1}`, W / 2, 133, 16, "#63efff", "center");
+      text(chapter.title, W / 2, 178, 30, "#ffc400", "center");
+      text(`HEDEF: ${chapter.boss}`, W / 2, 211, 15, "#eef4fa", "center");
+      rect(58, 236, 844, 96, "rgba(5,8,20,.94)");
+      rect(58, 236, 844, 4, chapter.accent);
+      text(speaker, 78, 264, 12, chapter.accent);
+      text(line, 78, 297, 19, "#eef4fa");
+      rect(78, 316, 804, 5, "#211327");
+      rect(80, 317, 800 * Math.min(1, chapterIntroTimer / CHAPTER_INTRO_DURATION), 3, chapter.accent);
+      text("SPACE: GEÇ", W - 24, 510, 11, "#d8ecff", "right");
+    }
+
+    function drawSuitPreview(suit, cx, cy, selected) {
+      const heavy = suit.hp >= 125;
+      rect(cx - 62, cy - 16, 124, 132, selected ? "rgba(99,239,255,.18)" : "rgba(12,16,32,.72)");
+      rect(cx - 62, cy - 16, 124, 5, selected ? "#63efff" : "#313955");
+      rect(cx - 17, cy - 6, 34, 12, suit.dark);
+      rect(cx - 14, cy - 4, 28, 17, suit.primary);
+      rect(cx - 9, cy, 18, 7, suit.secondary);
+      rect(cx - 6, cy + 3, 12, 3, suit.accent);
+      rect(cx - 23, cy + 12, 46, 34, suit.dark);
+      rect(cx - 19, cy + 14, 38, 28, suit.primary);
+      rect(cx - 14, cy + 16, 28, 19, suit.secondary);
+      rect(cx - 9, cy + 21, 18, 11, suit.primary);
+      rect(cx - 6, cy + 24, 12, 6, suit.accent);
+      rect(cx - 29, cy + 17, 12, heavy ? 31 : 25, suit.primary);
+      rect(cx + 17, cy + 17, 12, heavy ? 31 : 25, suit.primary);
+      rect(cx - 30, cy + 42, 14, 7, suit.secondary);
+      rect(cx + 16, cy + 42, 14, 7, suit.secondary);
+      rect(cx - 17, cy + 45, 14, 29, suit.dark);
+      rect(cx + 3, cy + 45, 14, 29, suit.dark);
+      rect(cx - 15, cy + 47, 10, 23, suit.primary);
+      rect(cx + 5, cy + 47, 10, 23, suit.primary);
+      rect(cx - 18, cy + 69, 16, 6, suit.secondary);
+      rect(cx + 2, cy + 69, 16, 6, suit.secondary);
+      if (heavy) {
+        rect(cx - 32, cy + 14, 12, 30, suit.secondary);
+        rect(cx + 20, cy + 14, 12, 30, suit.secondary);
+      }
+      if (suit.style === "crest" || suit.style === "sun" || suit.style === "striker") {
+        rect(cx - 3, cy - 14, 6, 11, suit.accent);
+      }
+      if (suit.style === "bulwark" || suit.style === "heavy" || suit.style === "colossus") {
+        rect(cx - 35, cy + 12, 15, 23, suit.secondary);
+        rect(cx + 20, cy + 12, 15, 23, suit.secondary);
+      }
+      if (suit.style === "specter" || suit.style === "nano") {
+        rect(cx - 20, cy + 1, 7, 24, suit.dark);
+        rect(cx + 13, cy + 1, 7, 24, suit.dark);
+        rect(cx - 12, cy + 5, 24, 4, suit.accent);
+      }
+      if (suit.style === "ranger" || suit.style === "tide") {
+        rect(cx - 17, cy + 12, 34, 5, suit.accent);
+        rect(cx - 7, cy + 25, 14, 17, suit.dark);
+      }
+      if (suit.style === "bastion" || suit.style === "wingless") {
+        rect(cx - 29, cy + 17, 12, 9, suit.secondary);
+        rect(cx + 17, cy + 17, 12, 9, suit.secondary);
+        rect(cx - 7, cy + 32, 14, 7, suit.accent);
+      }
+      if (suit.style === "sun" || suit.style === "nano" || suit.style === "striker") {
+        rect(cx - 13, cy + 33, 5, 17, suit.accent);
+        rect(cx + 8, cy + 33, 5, 17, suit.accent);
+      }
+      if (suit.style === "heavy" || suit.style === "colossus") {
+        rect(cx - 18, cy + 49, 12, 23, suit.secondary);
+        rect(cx + 6, cy + 49, 12, 23, suit.secondary);
+      }
+      text(suit.name, cx, cy + 101, 10, selected ? "#63efff" : "#d8ecff", "center");
+      text(suit.heroName, cx, cy + 91, 9, selected ? "#ffc400" : "#aab2c8", "center");
+      text(`CAN 100 / HIZ ${Math.round(suit.speed * 1.25 / 10)}`, cx, cy + 113, 7, "#aab2c8", "center");
+    }
+
+    function draw() {
+      cabinet.classList.toggle("touch-game-active", state === "playing" && !settingsOpen);
+      if (state !== "playing" && joystickPointerId !== null) resetJoystick();
+      ctx.save();
+      if (settings.screenShake && shake > 0) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+      if (state === "splash") {
+        drawStudioIntro();
+        ctx.restore();
+        return;
+      }
+      drawSky();
+
+      if (state === "start") {
+        rect(0, 0, W, H, "rgba(3,5,12,.72)");
+        const glow = 4 + Math.floor(Math.sin(startTimer * 4) * 2);
+        rect(W / 2 - 22 - glow, 112 - glow, 44 + glow * 2, 44 + glow * 2, "rgba(255,196,0,.2)");
+        rect(W / 2 - 18, 116, 36, 36, "#ffc400");
+        rect(W / 2 - 10, 124, 20, 20, "#fff1a1");
+        rect(W / 2 - 4, 108, 8, 5, "#ffc400");
+        rect(W / 2 - 4, 155, 8, 5, "#ffc400");
+        rect(W / 2 - 29, 130, 7, 8, "#ffc400");
+        rect(W / 2 + 22, 130, 7, 8, "#ffc400");
+        text("GÜNEŞ'İN MİRASI", W / 2, 222, 42, "#ffc400", "center");
+        text("BİR GÜNEŞ MUHAFIZI EFSANESİ", W / 2, 267, 15, "#d8ecff", "center");
+        if (startTimer >= 1.5) {
+          rect(W / 2 - 190, 332, 170, 54, "#133b4b");
+          rect(W / 2 - 185, 337, 160, 44, "#176076");
+          text("OYNA", W / 2 - 105, 366, 20, "#fff1a1", "center");
+          rect(W / 2 + 20, 332, 170, 54, "#493d17");
+          rect(W / 2 + 25, 337, 160, 44, "#735f1e");
+          text("KARAKTER SEÇ", W / 2 + 105, 366, 13, "#fff1a1", "center");
+        }
+      } else if (state === "select") {
+        rect(0, 0, W, H, "rgba(3,5,12,.94)");
+        text("KARAKTERİNİ SEÇ", W / 2, 46, 34, "#ffc400", "center");
+        text("Tıkla veya 1-9, 0, [ ve ] tuşlarıyla seç", W / 2, 73, 13, "#d8ecff", "center");
+        for (let i = 0; i < suits.length; i++) {
+          const cx = 80 + (i % 6) * 160;
+          const cy = i < 6 ? 142 : 306;
+          drawSuitPreview(suits[i], cx, cy, i === selectedSuit);
+        }
+        text("ENTER / TIKLA - OYNA   |   BACKSPACE - ANA MENÜ", W / 2, 482, 14, "#63efff", "center");
+      } else if (state === "ending" || state === "after") {
+        rect(0, 0, W, H, "rgba(2,3,8,.78)");
+        if (cinematicTimer < 2.5) {
+          text("ŞEHRİ KURTARMAK İÇİN", W / 2, 205, 24, "#d8ecff", "center");
+          text("SON ENERJİYİ BEN BOŞALTACAĞIM", W / 2, 250, 29, "#ffc400", "center");
+          drawPlayer();
+          rect(player.x + 52, player.y + 32, 13, 5, "#63efff");
+        } else if (cinematicTimer < 4) {
+          text("SON ÇEKİRDEK AKTİF", W / 2, 160, 24, "#ffc400", "center");
+          drawPlayer();
+          const glow = 8 + Math.floor(Math.sin(cinematicTimer * 24) * 5);
+          rect(player.x + 48 - glow, player.y + 28 - glow, 18 + glow * 2, 18 + glow * 2, "rgba(99,239,255,.26)");
+          rect(player.x + 51, player.y + 31, 12, 12, "#eaffff");
+          rect(player.x + 53, player.y + 29, 8, 16, "#63efff");
+        } else if (cinematicTimer < 6.5) {
+          rect(0, 0, W, H, `rgba(255,195,70,${Math.max(0, .45 - (cinematicTimer - 4) * .2)})`);
+          text("DOM  DOM", W / 2, 240, 76, "#ffb21c", "center");
+          for (const p of particles) rect(p.x, p.y, p.size, p.size, p.color);
+        } else {
+          rect(0, 0, W, H, "rgba(2,3,8,.72)");
+          text("ŞEHİR KURTULDU", W / 2, 205, 43, "#ffc400", "center");
+          text("AMA MASKELİ NAİP GERİ DÖNECEK...", W / 2, 270, 20, "#63efff", "center");
+          drawEnemy({ x: W / 2 - 46, y: 300, w: 92, h: 112, hp: 1, maxHp: 1, boss: true, villain: "regent" });
+          text("ENTER - YENİDEN OYNA", W / 2, 350, 18, "#d8ecff", "center");
+          for (const p of particles) rect(p.x, p.y, p.size, p.size, p.color);
+        }
+      } else {
+        for (const p of pickups) {
+          rect(p.x - cameraX, p.y, p.w, p.h, "#63efff");
+          rect(p.x - cameraX + 5, p.y + 3, 6, 10, "#fff");
+        }
+        for (const e of enemies) drawEnemy(e);
+        drawPlayer();
+        for (const p of projectiles) drawProjectile(p);
+        for (const p of particles) rect(p.x, p.y, p.size, p.size, p.color);
+        drawHUD();
+        if (state === "intro") drawChapterIntro();
+        if (tabOpen && state === "playing") drawGameInfo();
+        if (state === "continue") {
+          const nextChapter = Math.min(completedChapter + 1, chapters.length - 1);
+          rect(0, 0, W, H, "rgba(3,5,12,.88)");
+          text("SAVAŞTA DÜŞTÜN", W / 2, 164, 40, "#e13a20", "center");
+          text(`KAYIT NOKTASI: ${chapters[completedChapter].title}`, W / 2, 211, 16, "#d8ecff", "center");
+          text(`DEVAM: ${chapters[nextChapter].title}`, W / 2, 241, 18, "#63efff", "center");
+          rect(W / 2 - 190, 278, 170, 54, "#133b4b");
+          rect(W / 2 - 185, 283, 160, 44, "#176076");
+          text(`DEVAM ET (${Math.ceil(deathTimer)})`, W / 2 - 105, 311, 14, "#fff1a1", "center");
+          rect(W / 2 + 20, 278, 170, 54, "#493d17");
+          rect(W / 2 + 25, 283, 160, 44, "#735f1e");
+          text("BAŞTAN OYNA", W / 2 + 105, 311, 14, "#fff1a1", "center");
+          rect(W / 2 - 140, 350, 280, 8, "#211327");
+          rect(W / 2 - 137, 352, 274 * Math.max(0, deathTimer / 5), 4, "#63efff");
+          text("SÜRE BİTİNCE OTOMATİK DEVAM EDER", W / 2, 382, 11, "#d8ecff", "center");
+          text("ENTER / SPACE: DEVAM   R: BAŞTAN", W / 2, 410, 11, "#aab2c8", "center");
+        }
+        if (state === "firstDeath") {
+          rect(0, 0, W, H, "rgba(3,5,12,.9)");
+          text("İLK BÖLÜMDE YENİLDİN", W / 2, 220, 36, "#e13a20", "center");
+          text("KAYIT NOKTASI YOK", W / 2, 268, 18, "#d8ecff", "center");
+          text("ANA MENÜYE DÖNÜLÜYOR", W / 2, 320, 16, "#63efff", "center");
+          rect(W / 2 - 120, 346, 240, 8, "#211327");
+          rect(W / 2 - 117, 348, 234 * Math.max(0, deathTimer / 2.5), 4, "#ffc400");
+        }
+        if (state === "paused") {
+          rect(0, 0, W, H, "rgba(3,5,12,.72)");
+          text("OYUN DURAKLATILDI", W / 2, 270, 42, "#ffc400", "center");
+          text("P - DEVAM ET", W / 2, 322, 18, "#63efff", "center");
+        }
+      }
+      ctx.restore();
+    }
+
+    function loop(now) {
+      const dt = Math.min(.033, (now - last) / 1000 || 0);
+      last = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    document.getElementById("brightnessSetting").addEventListener("input", e => {
+      settings.brightness = Number(e.target.value);
+      canvas.style.filter = `brightness(${settings.brightness}%)`;
+    });
+    document.getElementById("volumeSetting").addEventListener("input", e => {
+      settings.volume = Number(e.target.value) / 100;
+    });
+    document.getElementById("scanlineSetting").addEventListener("change", e => {
+      settings.scanlines = e.target.checked;
+      document.getElementById("scanlines").hidden = !settings.scanlines;
+    });
+    document.getElementById("shakeSetting").addEventListener("change", e => {
+      settings.screenShake = e.target.checked;
+    });
+    document.getElementById("settingsClose").addEventListener("click", () => setSettingsOpen(false));
+    const joystick = document.getElementById("joystick");
+    const joystickStick = document.getElementById("joystickStick");
+    const touchModeToggle = document.getElementById("touchModeToggle");
+    function syncTouchControlMode() {
+      cabinet.dataset.controlMode = touchControlMode;
+      const modeName = touchControlMode === "arrows" ? "OKLAR" : "JOYSTICK";
+      touchModeToggle.textContent = `HAREKET: ${modeName}`;
+      touchModeToggle.setAttribute("aria-label", `Hareket kontrolü: ${modeName}. Değiştirmek için dokunun.`);
+      touchModeToggle.setAttribute("aria-pressed", String(touchControlMode === "joystick"));
+    }
+    function resetJoystick() {
+      joystickPointerId = null;
+      joystickVector.x = 0;
+      joystickVector.y = 0;
+      joystickStick.style.transform = "translate(0, 0)";
+    }
+    function moveJoystick(e) {
+      const bounds = joystick.getBoundingClientRect();
+      const dx = e.clientX - (bounds.left + bounds.width / 2);
+      const dy = e.clientY - (bounds.top + bounds.height / 2);
+      const distance = Math.hypot(dx, dy);
+      const maxTravel = bounds.width * .28;
+      const strength = Math.min(1, distance / maxTravel);
+      if (strength < .12) {
+        joystickVector.x = 0;
+        joystickVector.y = 0;
+      } else {
+        const scaledStrength = (strength - .12) / .88;
+        joystickVector.x = dx / distance * scaledStrength;
+        joystickVector.y = dy / distance * scaledStrength;
+      }
+      const visualScale = distance > maxTravel ? maxTravel / distance : 1;
+      joystickStick.style.transform = `translate(${dx * visualScale}px, ${dy * visualScale}px)`;
+    }
+    touchModeToggle.addEventListener("click", () => {
+      touchControlMode = touchControlMode === "arrows" ? "joystick" : "arrows";
+      resetJoystick();
+      syncTouchControlMode();
+    });
+    syncTouchControlMode();
+    joystick.addEventListener("pointerdown", e => {
+      if (state !== "playing" || touchControlMode !== "joystick") return;
+      e.preventDefault();
+      joystickPointerId = e.pointerId;
+      joystick.setPointerCapture(e.pointerId);
+      moveJoystick(e);
+    });
+    joystick.addEventListener("pointermove", e => {
+      if (e.pointerId === joystickPointerId) moveJoystick(e);
+    });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(eventName => {
+      joystick.addEventListener(eventName, e => {
+        if (e.pointerId === joystickPointerId) resetJoystick();
+      });
+    });
+    addEventListener("blur", resetJoystick);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) resetJoystick();
+    });
+    addEventListener("keydown", e => {
+      if (e.code === "Escape") {
+        e.preventDefault();
+        if (!e.repeat && state !== "splash") setSettingsOpen(!settingsOpen);
+        return;
+      }
+      if (settingsOpen) return;
+      if (state === "intro" && e.code === "Space") {
+        e.preventDefault();
+        if (!e.repeat) {
+          state = "playing";
+          player.cinematicWalking = false;
+          waveTimer = 1;
+        }
+        return;
+      }
+      unlockAudio();
+      if (e.code === "Tab" && state === "playing") {
+        e.preventDefault();
+        if (!e.repeat) tabOpen = !tabOpen;
+        return;
+      }
+      if (state === "continue" && !e.repeat) {
+        if (e.code === "Enter" || e.code === "Space") continueRun();
+        else if (e.code === "KeyR") reset();
+        return;
+      }
+      if (state === "firstDeath" && e.code === "Enter") {
+        state = "start";
+        startTimer = 1.5;
+        return;
+      }
+      keys.add(e.code);
+      if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
+      if (!e.repeat && state === "playing") {
+        if (e.code === "KeyJ") attack();
+        if (e.code === "KeyK" || e.code === "KeyQ") firePower();
+        if (e.code === "KeyE") dash();
+      }
+      if (state === "select") {
+        if (/^Digit[1-9]$/.test(e.code)) selectedSuit = Number(e.code.replace("Digit", "")) - 1;
+        if (e.code === "Digit0") selectedSuit = 9;
+        if (e.code === "BracketLeft") selectedSuit = 10;
+        if (e.code === "BracketRight") selectedSuit = 11;
+        if (e.code === "Backspace") {
+          e.preventDefault();
+          state = "start";
+          startTimer = 1.5;
+        }
+      }
+      if (e.code === "Enter" && state === "start" && startTimer >= 1.5) reset();
+      else if (e.code === "Enter" && state === "select") reset();
+      else if (e.code === "Enter" && state === "after") reset();
+      if (!e.repeat && e.code === "KeyP" && state === "playing") state = "paused";
+      else if (!e.repeat && e.code === "KeyP" && state === "paused") state = "playing";
+    });
+    addEventListener("keyup", e => keys.delete(e.code));
+
+    canvas.addEventListener("pointermove", e => {
+      const rectBox = canvas.getBoundingClientRect();
+      const mouseX = (e.clientX - rectBox.left) * W / rectBox.width;
+      if (state === "playing") {
+        const playerScreenX = player.x - cameraX + player.w / 2;
+        if (Math.abs(mouseX - playerScreenX) > 8) player.facing = Math.sign(mouseX - playerScreenX);
+      }
+    });
+
+    canvas.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      unlockAudio();
+      if (settingsOpen) return;
+      const rectBox = canvas.getBoundingClientRect();
+      const mx = (e.clientX - rectBox.left) * W / rectBox.width;
+      const my = (e.clientY - rectBox.top) * H / rectBox.height;
+      if (state === "intro" && e.pointerType !== "mouse") {
+        state = "playing";
+        player.cinematicWalking = false;
+        waveTimer = 1;
+      } else if (state === "playing" && e.pointerType === "mouse") {
+        const playerScreenX = player.x - cameraX + player.w / 2;
+        if (Math.abs(mx - playerScreenX) > 8) player.facing = Math.sign(mx - playerScreenX);
+        if (e.button === 0) attack();
+        if (e.button === 2) firePower();
+      } else if (state === "start") {
+        if (startTimer >= 1.5 && my >= 332 && my <= 386) {
+          if (mx >= W / 2 - 190 && mx <= W / 2 - 20) reset();
+          else if (mx >= W / 2 + 20 && mx <= W / 2 + 190) state = "select";
+        }
+      } else if (state === "select") {
+        for (let i = 0; i < suits.length; i++) {
+          const cx = 80 + (i % 6) * 160;
+          const cy = i < 6 ? 142 : 306;
+          if (mx >= cx - 62 && mx <= cx + 62 && my >= cy - 16 && my <= cy + 116) {
+            selectedSuit = i;
+            return;
+          }
+        }
+        if (my > 455) reset();
+      } else if (state === "continue" && my >= 278 && my <= 332) {
+        if (mx >= W / 2 - 190 && mx <= W / 2 - 20) continueRun();
+        else if (mx >= W / 2 + 20 && mx <= W / 2 + 190) reset();
+      } else if (state === "firstDeath") {
+        state = "start";
+        startTimer = 1.5;
+      } else if (state === "after") {
+        reset();
+      }
+    });
+    canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+    document.querySelectorAll("[data-action]").forEach(btn => {
+      let repeatAttackTimer = null;
+      const release = () => {
+        btn.classList.remove("pressed");
+        if (repeatAttackTimer !== null) {
+          clearInterval(repeatAttackTimer);
+          repeatAttackTimer = null;
+        }
+      };
+      btn.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        btn.classList.add("pressed");
+        if (btn.dataset.action === "punch") {
+          attack();
+          repeatAttackTimer = setInterval(attack, 400);
+        }
+        if (btn.dataset.action === "power") firePower();
+        if (btn.dataset.action === "dash") dash();
+      });
+      btn.addEventListener("pointerup", release);
+      btn.addEventListener("pointercancel", release);
+      btn.addEventListener("pointerleave", release);
+    });
+
+    document.querySelectorAll("[data-key]").forEach(btn => {
+      const code = btn.dataset.key;
+      const down = e => {
+        e.preventDefault();
+        btn.classList.add("pressed");
+        keys.add(code);
+      };
+      const up = e => {
+        e.preventDefault();
+        btn.classList.remove("pressed");
+        keys.delete(code);
+      };
+      btn.addEventListener("pointerdown", down);
+      btn.addEventListener("pointerup", up);
+      btn.addEventListener("pointercancel", up);
+      btn.addEventListener("pointerleave", up);
+    });
+
+    reset();
+    state = "splash";
+    splashTimer = 0;
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
